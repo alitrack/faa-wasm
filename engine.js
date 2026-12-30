@@ -35,6 +35,13 @@ export async function compute(kind,log){
  const ghost=await pairs(`WITH totals AS (SELECT px,py,sum(c) AS n FROM points GROUP BY px,py), shades AS (SELECT px,py,trunc(pow(ln(1+n)/ln(1+max(n) over()),1.5)*55) AS v FROM totals) SELECT ${u('py*1456.0+px')},${u('v*65793')} FROM shades WHERE v>=4`);
  log('Ghost '+ghost.length/2);
  function colors(still){
+  // Rounding/wrap semantics are pinned to the reference SQL and kept in lock-step across engines:
+  //   CH  toUInt8(x)         == DuckDB  trunc(x)::INT & 255       (truncate, then mod-256 wrap: 256->0, 300->44)
+  //   CH  toUInt8(round(x))  == DuckDB  round_even(x,0)::INT & 255 (round-half-to-even, then mod-256 wrap)
+  // CH round() and DuckDB round_even() both round half to even (0.5->0, 254.5->254, 255.5->256); DuckDB plain
+  // round() is half-UP (254.5->255) so it is deliberately NOT used here.
+  // Do NOT 'simplify' round_even->round or the still-path trunc->round: that desyncs the two engines at .5
+  // ties and for values >=256, and also diverges from the reference render.sql / before-after.sql.
   const chan=x=>ch?`toUInt8(${still?x:`round(${x})`})`:`((${still?`trunc(${x})`:`round_even(${x},0)`}::INT & 255)::BIGINT)`;
   const r=chan('(1+a)/2*(1-least(alt,50000)/50000)*255'),g=chan('a*greatest(0,least(alt,5000))/5000*255'),b=chan('greatest(0,least(speed,700))/700*255');
   return `SELECT ${u(still?'py*1024.0+px':'frame*1354080.0+py*1456.0+px')},${u(`${r}+256*${g}+65536*${b}`)} FROM (SELECT *,pow(least(c/${still?20:30},1),0.2) AS a FROM ${still?'panels':ch?'points':'(SELECT * REPLACE (alt::DOUBLE AS alt, speed::DOUBLE AS speed) FROM points)'} )`;

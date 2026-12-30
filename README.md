@@ -22,9 +22,18 @@ ffmpeg -i duck-day.png -c:v libx264 -threads 5 -preset fast -crf 16 -pix_fmt yuv
 
 Each browser test starts its own loopback server and clicks the actual UI. `verify.mjs` validates the APNG structure (acTL frame count, per-chunk fcTL/fdAT counts, and that every fcTL — 26 bytes per the W3C PNG 3rd edition (2025) Table 27, `sequence_number` at offset 0 — has positive width/height, a positive delay denominator and a legal blend op), compares the 576 per-frame activity counts against a separate native DuckDB query, the two stills against the direct ClickHouse render, and decoded RGBA frame hashes between the two engines. One gotcha: the per-hour Parquet files must sit directly in `data/` — leftover chunk-shard files (e.g. from a split re-download) make the `data/*.parquet` glob double-count a frame's activity, which is how a 2× discrepancy in hours 13–14 first showed up. `diff.mjs` diagnoses differing channels. `inputs.sha256` records this run including the separately downloaded upstream `original.png`. A refetch may reorder Parquet rows or change metadata. `outputs.sha256` records one copy of each final product.
 
+## Rounding and wrapping
+
+The channel math is pinned to the reference SQL and kept in lock-step across the two engines (see the note above `chan()` in `engine.js`):
+
+- **still** uses the reference `before-after.sql` caliber: bare `toUInt8(x)` in ClickHouse, `trunc(x) & 255` in DuckDB — both truncate, then wrap modulo 256 (`256 → 0`, `300 → 44`).
+- **day** uses the reference `render.sql` caliber: `toUInt8(round(x))` in ClickHouse, `round_even(x,0) & 255` in DuckDB. ClickHouse `round` and DuckDB `round_even` both round half to even (`0.5 → 0`, `254.5 → 254`, `255.5 → 256`); DuckDB's plain `round` is half-up (`254.5 → 255`) and is deliberately not used.
+
+The published reference render (`render.sql`) and the two-panel reference (`before-after.sql`) themselves use these two different calibers, so the harness reproduces them rather than unifying them.
+
 ## Scope and results
 
-The public server aggregates reports by pixel and 5-minute interval in 24 hourly queries. A separate query aggregates two 10-minute windows using the article's distinct 1024 × 1024 projection. Both clients read identical Parquet files. `engine.js` runs SQL for the daily background, flight colors, activity, timeline and 3 × 5 lettering. It keeps one reusable background and composites sparse layers. For this November day ET is UTC−5. DuckDB promotes float inputs to double before channel math and uses ties-to-even rounding. A float-only first pass differed in 110 channels by one level.
+The public server aggregates reports by pixel and 5-minute interval in 24 hourly queries. A separate query aggregates two 10-minute windows using the article's distinct 1024 × 1024 projection. Both clients read identical Parquet files. `engine.js` runs SQL for the daily background, flight colors, activity, timeline and 3 × 5 lettering. It keeps one reusable background and composites sparse layers. For this November day ET is UTC−5. DuckDB promotes float inputs to double before channel math. A float-only first pass differed in 110 channels by one level.
 
 chdb-wasm 0.4.0 (26.5.1.1) reports `UNKNOWN_FORMAT` for PNG, so the **DuckDB-wasm engine encodes through the local `duckdb_png` extension** (Rust `png` 0.18 crate, a spec-conformant animated PNG writer) while **chDB-wasm keeps `png.js`** (browser `CompressionStream`). The two encoders emit different bytes for identical pixels (a 288-frame 1456×930 file is ~85 MB from `duckdb_png` and ~50 MB from `png.js`), so the day files are compared by **decoded frame hashes**, not by `cmp`. The published 256-color reference differs from our truecolor file. FFmpeg RGB PSNR against that reference averaged 38.037117 dB across 288 frames. The single-image reference comes directly from `before-after.sql` with FORMAT PNG.
 
