@@ -1,0 +1,3 @@
+import {spawn} from 'node:child_process';
+async function* read(f){const p=spawn('ffmpeg',['-v','error','-i',f,'-pix_fmt','rgba','-f','rawvideo','-']);const buf=Buffer.alloc(1456*930*4);let i=0;for await(const part of p.stdout){let j=0;while(j<part.length){let n=part.copy(buf,i,j);j+=n;i+=n;if(i===buf.length){yield buf;i=0}}}}
+const other=read('duck-day.png');let t=0,n=0,max=0;for await(const a of read('ch-day.png')){const b=(await other.next()).value;if(!a.equals(b))for(let i=0;i<a.length;i++)if(a[i]!==b[i]){const x=(i>>2)%1456,y=Math.floor(i/5824);if(n++<12)console.log(t,x,y,i%4,a[i],b[i]);max=Math.max(max,Math.abs(a[i]-b[i]))}t++}console.log(t,n,max)

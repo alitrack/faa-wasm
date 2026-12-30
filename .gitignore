@@ -1,0 +1,12 @@
+node_modules/
+data/
+v1.5.4/
+duck.js
+*.parquet
+*.part
+*.png
+*.jpg
+*.mp4
+*.log
+ch.json
+duck.json
