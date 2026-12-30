@@ -3,18 +3,18 @@ async function get(path){const r=await fetch(path);if(!r.ok)throw Error(path);re
 export async function compute(kind,log){
  const ch=kind==='ch';let db,q,put,stop;
  if(ch){
-  const {AsyncChdb}=await import('./node_modules/chdb-wasm/dist/index.js');
-  db=await AsyncChdb.create({moduleUrl:location.origin+'/node_modules/chdb-wasm/dist/st/chdb.mjs'});
+  const {AsyncChdb}=await import('https://unpkg.com/chdb-wasm@0.4.0/dist/index.js');
+  db=await AsyncChdb.create({moduleUrl:'https://unpkg.com/chdb-wasm@0.4.0/dist/st/chdb.mjs'});
   const conn=await db.connect();q=async sql=>(await conn.query(sql,'RowBinary')).data;
   log((await db.query('select version()')).text());put=(name,bytes)=>db.putFile('/'+name,bytes);stop=()=>db.terminate();
  }else{
-  const d=await import('./duck.js'),base=location.origin+'/node_modules/@duckdb/duckdb-wasm/dist/duckdb-';
+  const d=await import('./duck.js'),base='node_modules/@duckdb/duckdb-wasm/dist/duckdb-';
   db=new d.AsyncDuckDB(new d.VoidLogger(),new Worker(base+'browser-eh.worker.js'));await db.instantiate(base+'eh.wasm');
   // duckdb_png is an unsigned local build -> allow it at open() time (startup-only setting;
   // a SQL SET after connect is rejected). Same pattern as duckdb_png/browser.mjs.
   await db.open({allowUnsignedExtensions:true});
   const c=await db.connect();
-  q=sql=>c.query(sql);log(String(await q('select version()')));await q(`SET custom_extension_repository='${location.origin}'; LOAD parquet`);
+  q=sql=>c.query(sql);log(String(await q('select version()')));await q(`SET custom_extension_repository='${location.pathname.substring(0, location.pathname.lastIndexOf('/')+1)}'; LOAD parquet`);
   await q(`LOAD png`); // duckdb_png (Rust png 0.18) = DuckDB-wasm encoder
   put=(name,bytes)=>db.registerFileBuffer(name,bytes);stop=()=>db.terminate();
  }
