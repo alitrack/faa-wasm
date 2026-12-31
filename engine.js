@@ -16,7 +16,7 @@ export async function compute(kind,log){
   // a SQL SET after connect is rejected). Same pattern as duckdb_png/browser.mjs.
   await db.open({allowUnsignedExtensions:true});
   const c=await db.connect();
-  q=sql=>c.query(sql);log(String(await q('select version()')));await q(`SET custom_extension_repository='${location.pathname.substring(0, location.pathname.lastIndexOf('/')+1)}'; LOAD parquet`);
+  q=sql=>c.query(sql);log(String(await q('select version()')));await q(`SET custom_extension_repository='${location.origin+location.pathname.substring(0, location.pathname.lastIndexOf('/')+1)}'; LOAD parquet`); // absolute url (relative hangs LOAD)
   await q(`LOAD png`); // duckdb_png (Rust png 0.18) = DuckDB-wasm encoder
   put=(name,bytes)=>db.registerFileBuffer(name,bytes);stop=()=>db.terminate();
  }
