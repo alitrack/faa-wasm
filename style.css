@@ -1,0 +1,37 @@
+*{box-sizing:border-box}
+body{
+  --paper:#fff;--ink:#080808;--line:#c8c8c8;--band:#ededed;--muted:#535353;
+  --blue:#0067b1;--pink:#b100a9;--active:#e3f2ff;
+  margin:0;font:15px/1.55 "IBM Plex Mono","Liberation Mono",ui-monospace,monospace;
+  background:var(--paper);color:var(--ink);accent-color:var(--blue);caret-color:var(--blue);
+}
+body.dark{color-scheme:dark;--paper:#141414;--ink:#eee;--line:#555;--band:#252525;--muted:#bbb;--blue:#61baff;--pink:#ff7bf6;--active:#103650}
+::selection{color:var(--paper);background:var(--blue)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+.row,.bar,.foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.grow{flex:1}
+header>.row{padding:10px 16px;border-bottom:2px solid var(--ink)}
+header .band{font-size:14px;background:var(--band);padding:6px 16px;border-bottom:1px solid var(--line)}
+.brand{font-weight:bold;font-size:26px;word-spacing:-5px}
+.brand span:first-child{color:var(--pink)}
+.brand span:last-child,a{color:var(--blue)}
+a{text-decoration:none}a:hover{text-decoration:underline}
+.tag{border:1px solid var(--line);padding:0 6px;font-size:13px;color:var(--muted)}
+#state{font-size:13px;color:var(--muted)}
+button,select{font:inherit;font-size:14px;background:var(--paper);color:inherit;border:1px solid var(--line);border-radius:0;padding:5px 9px;cursor:pointer}
+button:hover:not(:disabled),select:hover{border-color:var(--blue);color:var(--blue)}
+button.primary{background:var(--blue);color:var(--paper);border-color:var(--blue)}
+button.primary:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.55;cursor:default}
+main{min-width:0;padding:22px clamp(16px,2.2vw,42px);max-width:1350px;margin:0 auto}
+#intro{max-width:76ch;margin:6px 0 14px}
+canvas{display:block;margin:12px auto;background:#000;border:1px solid var(--line);width:100%;max-width:1456px}
+#playwrap{border:1px solid var(--line);margin-top:16px;padding:8px 12px}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--blue)}
+#play,#still,#day{font-size:13px}
+#msg{font:15px/1.5 "IBM Plex Mono","Liberation Mono",monospace;color:var(--muted);min-height:24px}
+output{font:14px "IBM Plex Mono",monospace;color:var(--ink);white-space:nowrap}
+footer{padding:20px 0 20px clamp(16px,2.2vw,42px);font-size:13px;color:var(--muted);max-width:1350px;margin:0 auto}
+footer a{color:var(--blue)}
+@media(max-width:760px){.brand{font-size:22px}header .band{padding:6px 10px}canvas{max-width:100%}}

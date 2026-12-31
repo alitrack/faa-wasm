@@ -5,7 +5,7 @@ export async function compute(kind,log){
  if(ch){
   const {AsyncChdb}=await import('./node_modules/chdb-wasm/dist/index.js'); // same-origin (unpkg would be cross-origin worker SecurityError)
   const chLoader=await import('./node_modules/chdb-wasm/dist/st/loader.mjs');
-  db=await chLoader.withWasm(wasmUrl=>AsyncChdb.create({moduleUrl:location.origin+'/node_modules/chdb-wasm/dist/st/chdb.mjs',wasmUrl}),p=>log('chdb 加载 '+Math.round(100*p.ready/p.total)+'%'));
+  db=await chLoader.withWasm(wasmUrl=>AsyncChdb.create({moduleUrl:new URL('node_modules/chdb-wasm/dist/st/chdb.mjs',import.meta.url).href,wasmUrl}),p=>log('chdb 加载 '+Math.round(100*p.ready/p.total)+'%'));
   const conn=await db.connect();q=async sql=>(await conn.query(sql,'RowBinary')).data;
   log((await db.query('select version()')).text());put=(name,bytes)=>db.putFile('/'+name,bytes);stop=()=>db.terminate();
  }else{
