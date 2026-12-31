@@ -29,3 +29,8 @@ duck.json
 .ice*.mjs
 .chprobe.mjs
 .e2e_live.mjs
+.ice*.html
+.ice*.mjs
+.ich*.mjs
+.ifd.mjs
+ice.json
