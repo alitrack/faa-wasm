@@ -10,7 +10,7 @@ export async function compute(kind,log){
   log((await db.query('select version()')).text());put=(name,bytes)=>db.putFile('/'+name,bytes);stop=()=>db.terminate();
  }else{
   const d=await import('./duck.js'),base='node_modules/@duckdb/duckdb-wasm/dist/duckdb-';
-  const duckLoader=await import('./'+base+'loader.mjs');
+  const duckLoader=await import('./node_modules/@duckdb/duckdb-wasm/dist/loader.mjs'); // wasm-delivery loader (no duckdb- prefix)
   db=new d.AsyncDuckDB(new d.VoidLogger(),new Worker(base+'browser-eh.worker.js'));await duckLoader.withWasm(wasmUrl=>db.instantiate(wasmUrl),p=>log('duckdb 加载 '+Math.round(100*p.ready/p.total)+'%'));
   // duckdb_png is an unsigned local build -> allow it at open() time (startup-only setting;
   // a SQL SET after connect is rejected). Same pattern as duckdb_png/browser.mjs.
