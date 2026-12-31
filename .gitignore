@@ -24,3 +24,8 @@ duck.json
 .iceframe.*
 .iceunion*.*
 .ice*probe*.*
+# local E2E/test harness dot-artifacts (never ship)
+.ice*.html
+.ice*.mjs
+.chprobe.mjs
+.e2e_live.mjs
