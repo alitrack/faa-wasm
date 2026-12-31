@@ -42,6 +42,7 @@ The input covers 42,500,159 reports and 8,960,102 pixel groups. The article's cr
 
 ## Upstream & references
 
+- [FAA outage · ClickHouse blog](https://clickhouse.com/blog/faa-outage-clickhouse-format-png) — the original FAA-outage analysis in ClickHouse format with PNG output; this page re-renders the same day in three browser SQL engines (chDB-wasm, DuckDB-wasm, iceblood).
 - [duckdb-wasm](https://github.com/duckdb/duckdb-wasm) — the DuckDB-Wasm runtime this page runs. We bundle 1.33.1-dev65 (DuckDB core v1.5.6), the newest build whose core matches the ABI our duckdb_png was compiled against. npm latest (1.33.1-dev57, core v1.5.4) is older; next (1.33.1-dev136, core v2.0.1) is newer but a rolling build with a different worker layout (duckdb-base / duckdb-threads instead of duckdb-eh / duckdb-mvp). We verified locally that the v2.0.1 core loads and encodes with the v1.5.6-stamped duckdb_png and loads the official v2.0.1 parquet, so a bump is a drop-in of the renamed files plus a re-check, not a rewrite.
 - [duckdb](https://github.com/duckdb/duckdb) — the SQL engine behind DuckDB-Wasm.
 - [duckdb_png](https://github.com/alitrack/duckdb_png) — this project DuckDB extension: SQL COPY ... (FORMAT PNG) for still and animated PNG (APNG) output, Rust png 0.18 crate, C-API extension ABI stamped to the DuckDB core it was built against.
