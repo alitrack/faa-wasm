@@ -2,7 +2,10 @@ import {chromium} from 'playwright';
 import chrome from '@sparticuz/chromium';
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';
 const server=http.createServer((req,res)=>{
- const file=path.resolve('.'+new URL(req.url,'http://localhost').pathname);
+ let pathname=req.url;
+ if(pathname.startsWith('//'))pathname='/'+pathname.slice(2); // normalize protocol-relative (Node new URL rejects //); browsers/servers resolve to same-origin
+ if(!pathname.startsWith('/'))pathname='/'+pathname;
+ const file=path.resolve('.'+pathname);
  if(!file.startsWith(process.cwd()+'/')||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
  res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.wasm':'application/wasm'})[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res)
 });
