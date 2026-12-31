@@ -1,6 +1,7 @@
 const size=1456*930;
 async function get(path){const r=await fetch(path);if(!r.ok)throw Error(path);return r}
 export async function compute(kind,log){
+ if(kind==='ice')return computeIce(log);
  const ch=kind==='ch';let db,q,put,stop;
  if(ch){
   const {AsyncChdb}=await import('./node_modules/chdb-wasm/dist/index.js'); // same-origin (unpkg would be cross-origin worker SecurityError)
@@ -97,4 +98,66 @@ export async function compute(kind,log){
  }
   return {db,still_blob,dayBlob,counts,still,frame(t){const out=base.slice();for(const layer of layers)paint(out,layer[t]);return out}};
  }finally{await stop()}
+}
+
+// iceblood: a DuckDB-2.0.1 SQL engine running as WebAssembly in a worker.
+// Its wasm host reads addFile'd parquet via range requests, but WRITE paths
+// (CREATE TEMP TABLE / INSERT ... AS read_parquet<url>) dead-lock, so this is
+// read-only: every query is a SELECT over a UNION-ALL CTE of the addFile URLs.
+// Per-point pixels are byte-identical to the duck branch (same SQL). PNG is
+// encoded by png.js, exactly like the chDB branch (ice has no PNG extension).
+export async function computeIce(log){
+ const {connect:iceConnect}=await import('./node_modules/iceblood-wasm/src/index.js');
+ const wasmUrl=new URL('node_modules/iceblood-wasm/src/iceblood.wasm',import.meta.url).href;
+ const db=await iceConnect({module:wasmUrl,memory:2000,cacheMemory:500});
+ try{
+  const _v=await (await db.query('select version()')).values();
+  log(String(_v[0][0]||_v[0]).trim());
+  const urls={};
+  for(let h=0;h<=24;h++){
+   const name=h===24?'still.parquet':h+'.parquet';
+   urls[name]=await db.addFile(name,new Uint8Array(await (await get(h===24?name:'data/'+name)).arrayBuffer()));
+   if(h%6===5)log('Loaded '+(h+1)+'/24');
+  }
+  const Q=String.fromCharCode(39);
+  // union over all 24 hour-files; the parquet carries its own 288-frame frame column
+  const union=Object.keys(urls).filter(n=>n!=='still.parquet').map(n=>
+   'SELECT frame, px, py, c, alt, speed FROM '+Q+urls[n]+Q+' WHERE px<1456 AND py<840'
+  ).join(' UNION ALL ');
+  const P='WITH points AS ('+union+') ';
+  const stillURL=Q+urls['still.parquet']+Q;
+  const u=x=>'('+x+')::UINTEGER';
+  const pairs=v=>{const out=new Uint32Array(v.length*2);for(let i=0;i<v.length;i++){out[2*i]=Number(v[i][0]);out[2*i+1]=Number(v[i][1])}return out};
+  const q=sql=>db.query(sql);
+  const cv=await (await q(P+'SELECT '+u('frame')+','+u('sum(c)')+' FROM points GROUP BY frame ORDER BY frame')).values();
+  const counts=[];for(const r of cv){counts.push(Number(r[0]));counts.push(Number(r[1]))}
+  if(counts.length!==576||counts.some((n,i)=>i%2===0&&n!==i/2))throw Error('Incomplete day');
+  log('Positions '+counts.filter((_,i)=>i%2).reduce((x,y)=>x+y,0));
+  // ghost: fold the union into the totals CTE (ice rejects two stacked WITH)
+  const gv=await (await q('WITH totals AS (SELECT px,py,sum(c) AS n FROM ('+union+') pts GROUP BY px,py), shades AS (SELECT px,py,trunc(pow(ln(1+n)/ln(1+max(n) over()),1.5)*55) AS v FROM totals) SELECT '+u('py*1456.0+px')+','+u('v*65793')+' FROM shades WHERE v>=4')).values();
+  const ghost=pairs(gv);log('Ghost '+ghost.length/2);
+  const colors=(still)=>{
+   const chan=x=>'(('+(still?'trunc('+x+')':'round_even('+x+',0)')+'::INT & 255)::BIGINT)';
+   const r=chan('(1+a)/2*(1-least(alt,50000)/50000)*255'),g=chan('a*greatest(0,least(alt,5000))/5000*255'),b=chan('greatest(0,least(speed,700))/700*255');
+   const src=still?('panels'):'(SELECT * REPLACE(alt::DOUBLE AS alt, speed::DOUBLE AS speed) FROM points)';
+   return 'SELECT '+u(still?'py*1024.0+px':'frame*1354080.0+py*1456.0+px')+' ,'+u(r+'+256*'+g+'+65536*'+b)+' FROM (SELECT *,pow(least(c/'+(still?20:30)+',1),0.2) AS a FROM '+src+')';
+  };
+  const panelsV=await (await q('WITH panels AS (SELECT px,py,c,alt,speed FROM '+stillURL+') '+colors(true))).values();
+  const panels=pairs(panelsV);log('Panels '+panels.length/2);
+  const aircraftV=await (await q(P+colors(false))).values();
+  const aircraft=pairs(aircraftV);log('Aircraft '+aircraft.length/2);
+  // overlay: precompute the 24-row activity aggregate (avoids OOM in the CTE chain)
+  const actRows=await (await q(P+'SELECT frame AS bar, sum(c)/max(sum(c)) over() AS share FROM points GROUP BY frame ORDER BY frame')).values();
+  const actVals=actRows.map(r=>'('+(typeof r[0]==='bigint'?r[0].toString():r[0])+', '+(typeof r[1]==='bigint'?r[1].toString():r[1])+')').join(',');
+  const ovText=await (await get('overlay.ice.sql')).text();
+  const ov=ovText.replace(/WITH activity AS \(SELECT frame AS bar,sum\(c\)\/max\(sum\(c\)\) over\(\) AS share FROM points GROUP BY frame\),/,'WITH activity AS (SELECT bar, share FROM (VALUES '+actVals+') t(bar, share)),');
+  const overlay=pairs(await (await q(ov)).values());log('Overlay '+overlay.length/2);
+  // final assembly (same as the shared block)
+  const base=new Uint32Array(size).fill(0xff000000),still=new Uint32Array(1024**2).fill(0xff000000);
+  function paint(buf,rows){for(let i=0;i<rows.length;i+=2){if(rows[i]>=buf.length||rows[i+1]>16777215)throw Error('pixel');buf[rows[i]]=rows[i+1]|0xff000000}}
+  paint(base,ghost);paint(still,panels);
+  const layers=[aircraft,overlay].map(rows=>{const lens=new Uint32Array(288);for(let i=0;i<rows.length;i+=2)lens[Math.floor(rows[i]/size)]+=2;
+   const frames=Array.from(lens,n=>new Uint32Array(n));lens.fill(0);for(let i=0;i<rows.length;i+=2){let t=Math.floor(rows[i]/size);frames[t][lens[t]++]=rows[i]%size;frames[t][lens[t]++]=rows[i+1]}return frames});
+  return {db,still_blob:null,dayBlob:null,counts,still,frame(t){const out=base.slice();for(const layer of layers)paint(out,layer[t]);return out}};
+ }finally{try{db.close()}catch(_){}}
 }

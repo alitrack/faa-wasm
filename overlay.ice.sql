@@ -1,0 +1,45 @@
+WITH activity AS (SELECT frame AS bar,sum(c)/max(sum(c)) over() AS share FROM points GROUP BY frame),
+timeline AS (SELECT t,30+1396*bar::INT//288 xa,30+1396*(bar::INT+1)//288 xb,trunc(share*48)::INT h,
+ CASE WHEN bar=t THEN 255+200*256+80*65536 WHEN bar<t THEN 110*65793 ELSE 55*65793 END rgb FROM activity CROSS JOIN range(288) f(t)),
+font AS (SELECT * FROM (VALUES ('0', '111101101101111'),
+('1', '010110010010111'),
+('2', '111001111100111'),
+('3', '111001111001111'),
+('4', '101101111001001'),
+('5', '111100111001111'),
+('6', '111100111101111'),
+('7', '111001001001001'),
+('8', '111101111101111'),
+('9', '111101111001111'),
+(':', '000010000010000'),
+('.', '000000000000010'),
+('-', '000000111000000'),
+(' ', '000000000000000'),
+('A', '010101111101101'),
+('B', '110101110101110'),
+('C', '111100100100111'),
+('D', '110101101101110'),
+('E', '111100110100111'),
+('F', '111100110100100'),
+('G', '111100101101111'),
+('I', '111010010010111'),
+('N', '110101101101101'),
+('O', '010101101101010'),
+('P', '111101111100100'),
+('R', '110101110101101'),
+('S', '111100111001111'),
+('T', '111010010010010'),
+('U', '101101101101111'),
+('V', '101101101101010'),
+('X', '101101010101101'),
+('Y', '101101010010010')) g(letter,bits)),
+frames AS (SELECT t, timestamp '2026-11-13' + t*interval '5 minutes' AS et FROM range(288) f(t)),
+labels AS (
+ SELECT t,20 x0,16 y0,4 s,'FAA OUTAGE - FRIDAY NOV 13 2026' AS txt,16777215 rgb FROM frames
+ UNION ALL SELECT t,20,44,4,strftime(et,'%H:%M ET   ')||strftime(et+interval '5 hours','%H:%M UTC'),255+210*256+110*65536 FROM frames
+ UNION ALL SELECT t,1340,818,2,'ADSB.EXPOSED',150*65793 FROM frames
+ UNION ALL SELECT t,10+1396*hr//24,912,2,printf('%02d:00',hr),150*65793 FROM frames CROSS JOIN range(0,25,3) q(hr)),
+glyphs AS (SELECT t,x0+((i-1)*4+k%3)*s AS x,y0+k//3*s AS y,s,rgb FROM labels CROSS JOIN LATERAL range(1,length(txt)+1) a(i)
+ JOIN font ON substr(txt,i,1)=letter CROSS JOIN range(15) b(k) WHERE substr(bits,k+1,1)='1')
+SELECT (t*1354080+(906-dy)*1456+x)::UINTEGER AS pos,rgb::UINTEGER AS rgb FROM timeline CROSS JOIN LATERAL range(xa,xb) u(x) CROSS JOIN LATERAL range(h+1) v(dy)
+UNION ALL SELECT (t*1354080+(y+dy)*1456+x+dx)::UINTEGER,rgb::UINTEGER FROM glyphs CROSS JOIN LATERAL range(s) u(dx) CROSS JOIN LATERAL range(s) v(dy)

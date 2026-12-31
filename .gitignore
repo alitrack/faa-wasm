@@ -10,3 +10,17 @@ duck.js
 *.log
 ch.json
 duck.json
+# local E2E/test harness artifacts (dot-prefixed)
+.icesmoke.*
+.icefull.*
+.icefull2.*
+.icep2.*
+.icegh.*
+.iceq.*
+.icee2e.*
+.iceov*.*
+.icedata.*
+.iceinter.*
+.iceframe.*
+.iceunion*.*
+.ice*probe*.*

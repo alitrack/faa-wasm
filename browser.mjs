@@ -15,7 +15,7 @@ console.log(browser.version());
 try{
 const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e));page.on('console',m=>{if(m.type()==='error') errors.push(m.text())});page.on('console',m=>console.log(m.text().slice(0,700)));page.on('pageerror',e=>console.error(e));page.on('requestfailed',r=>console.log(r.url()));
 await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
-const kind=process.argv[2];if(!['ch','duck'].includes(kind))throw Error('choose ch or duck');
+const kind=process.argv[2];if(!['ch','duck','ice'].includes(kind))throw Error('choose ch, duck or ice');
 await page.selectOption('#engine',kind);await page.click('#run');
 await page.waitForFunction(()=>!document.querySelector('#run').disabled,null,{timeout:180000});
 console.log(await page.innerText('#msg'));if(!await page.isEnabled('#play'))throw Error('compute failed');

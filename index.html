@@ -22,12 +22,13 @@
       <select id="engine">
         <option value="ch">chDB-Wasm</option>
         <option value="duck">DuckDB-Wasm</option>
+        <option value="ice">Iceblood-Wasm (DuckDB 2.0.1 dialect)</option>
       </select>
       <button class="primary" id="run">Compute the day’s tracks</button>
     </div>
   </header>
   <main>
-    <p id="intro">Pick an engine, then compute the whole day in your browser. Each frame covers 5 minutes; blue marks high speed, yellow-orange clusters around airports. The DuckDB side encodes with duckdb_png, the chDB side with png.js.</p>
+    <p id="intro">Pick an engine, then compute the whole day in your browser. Each frame covers 5 minutes; blue marks high speed, yellow-orange clusters around airports. DuckDB encodes with duckdb_png; chDB and Iceblood encode with png.js.</p>
     <p id="msg">Click to compute the day’s tracks</p>
     <canvas width="1456" height="930"></canvas>
     <div id="playwrap" class="row">
@@ -47,8 +48,10 @@
     <a href="https://github.com/ClickHouse/chdb-wasm" target="_blank" rel="noopener">chdb-wasm ↗</a>
     <a href="https://alitrack.github.io/duckdb-ml-lab/" target="_blank" rel="noopener">duckdb-ml-lab ↗</a>
     <a href="https://github.com/alitrack/duckdb_png" target="_blank" rel="noopener">duckdb_png ↗</a>
+    <a href="https://github.com/nicosuave/iceblood" target="_blank" rel="noopener">iceblood ↗</a>
   </footer>
-  <script type="module">
+  <script type="importmap">{"imports":{"apache-arrow":"/node_modules/iceblood-wasm/node_modules/apache-arrow/Arrow.dom.mjs","tslib":"/node_modules/iceblood-wasm/node_modules/tslib/tslib.es6.mjs","flatbuffers":"/node_modules/iceblood-wasm/node_modules/flatbuffers/mjs/flatbuffers.js","json-with-bigint":"/node_modules/iceblood-wasm/node_modules/json-with-bigint/json-with-bigint.js"}}</script>
+<script type="module">
     import {compute} from './engine.js';
     import {png} from './png.js';
     import {flipLang, setLog, tr, STRS} from './locale.js';
@@ -85,6 +88,7 @@
           // engine.js passes mixed zh/en labels; re-emit in current language where possible
           if(s.startsWith('duckdb 加载')) log(STRS.loadduck + s.replace('duckdb 加载',''));
           else if(s.startsWith('chdb 加载')) log(STRS.loadch + s.replace('chdb 加载',''));
+          else if(s.startsWith('iceblood')) log(s);
           else if(s.startsWith('Loaded ')) log(tr(STRS.loaded, STRS.loaded_zh) + s.replace('Loaded ',''));
           else log(s);
         });
