@@ -4,13 +4,13 @@ export async function compute(kind,log){
  const ch=kind==='ch';let db,q,put,stop;
  if(ch){
   const {AsyncChdb}=await import('https://unpkg.com/chdb-wasm@0.4.0/dist/index.js');
-  const chLoader=await import('node_modules/chdb-wasm/dist/st/loader.mjs');
+  const chLoader=await import('./node_modules/chdb-wasm/dist/st/loader.mjs');
   db=await chLoader.withWasm(wasmUrl=>AsyncChdb.create({moduleUrl:'https://unpkg.com/chdb-wasm@0.4.0/dist/st/chdb.mjs',wasmUrl}),p=>log('chdb 加载 '+Math.round(100*p.ready/p.total)+'%'));
   const conn=await db.connect();q=async sql=>(await conn.query(sql,'RowBinary')).data;
   log((await db.query('select version()')).text());put=(name,bytes)=>db.putFile('/'+name,bytes);stop=()=>db.terminate();
  }else{
   const d=await import('./duck.js'),base='node_modules/@duckdb/duckdb-wasm/dist/duckdb-';
-  const duckLoader=await import(base+'loader.mjs');
+  const duckLoader=await import('./'+base+'loader.mjs');
   db=new d.AsyncDuckDB(new d.VoidLogger(),new Worker(base+'browser-eh.worker.js'));await duckLoader.withWasm(wasmUrl=>db.instantiate(wasmUrl),p=>log('duckdb 加载 '+Math.round(100*p.ready/p.total)+'%'));
   // duckdb_png is an unsigned local build -> allow it at open() time (startup-only setting;
   // a SQL SET after connect is rejected). Same pattern as duckdb_png/browser.mjs.
